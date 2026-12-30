@@ -1,8 +1,9 @@
-﻿/**
+/**
  * Anniversary Celebration - Guest App
  * ------------------------------------
- * Handles welcome, menu navigation, drink ordering, memory wall, and contact.
- * Data layer: Firebase (Firestore + Storage) when configured, otherwise localStorage demo.
+ * Self-contained celebration app: guests take photos or leave a wish (caption optional),
+ * saved locally for the hosts and sent to them on WhatsApp. Everything is posted
+ * together the next morning. Optional home-screen install (PWA).
  */
 (function () {
   "use strict";
@@ -18,27 +19,18 @@
     dateLine: "Welcome to our special celebration",
     whatsappNumber: "",
     phoneNumber: "",
-    adminPin: "2468",
-    defaultGuestName: "Lovely Guest"
+    adminPin: "2468"
   }, CONFIG.event || {});
 
-  const DEFAULT_DRINKS = Array.isArray(CONFIG.defaultDrinks) ? CONFIG.defaultDrinks : [];
-
   const state = {
-    table: "—",
     guestName: "",
-    drinks: [],
+    tipNetwork: "vodacom",
     memories: [],
     activeScreen: "welcome",
-    activeDrink: null,
     selectedPhotoFile: null,
     selectedPhotoDataUrl: null,
-    drinksFilter: "all",
-    firebaseReady: false,
-    db: null,
-    storage: null,
-    unsubDrinks: null,
-    unsubMemories: null
+    deferredInstallPrompt: null,
+    installed: false
   };
 
   // --------------------------------------------------
@@ -60,33 +52,6 @@
     return (prefix || "id") + "_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
   }
 
-  function normalizeTable(raw) {
-    if (raw === null || raw === undefined) return "—";
-    const v = String(raw).trim();
-    if (!v) return "—";
-    // Keep it short and safe
-    const clean = v.replace(/[^\w\s-]/g, "").trim().slice(0, 24);
-    return clean || "—";
-  }
-
-  function getTableFromUrl() {
-    const params = new URLSearchParams(window.location.search);
-    // Accept common parameter names
-    const raw = params.get("table") || params.get("t") || params.get("tableNumber") || params.get("seat");
-    if (raw) return normalizeTable(raw);
-
-    // Also support /?table=... or hash like #table=5
-    if (window.location.hash) {
-      const hash = window.location.hash.replace(/^#/, "");
-      const hp = new URLSearchParams(hash);
-      const hraw = hp.get("table") || hp.get("t");
-      if (hraw) return normalizeTable(hraw);
-      // plain hash like #5
-      if (/^[A-Za-z0-9\s-]{1,24}$/.test(hash) && !hash.includes("=")) return normalizeTable(hash);
-    }
-    return "—";
-  }
-
   function getGuestName() {
     try {
       return localStorage.getItem("anniv_guest_name") || "";
@@ -102,18 +67,13 @@
 
   function getInitial(name) {
     const n = (name || "").trim();
-    return n ? n.charAt(0).toUpperCase() : "G";
+    return n ? n.charAt(0).toUpperCase() : "Y";
   }
 
   function formatTime(ts) {
     if (!ts) return "Just now";
-    let date;
-    if (typeof ts === "number") date = new Date(ts);
-    else if (ts instanceof Date) date = ts;
-    else if (ts && typeof ts.toDate === "function") date = ts.toDate(); // Firestore Timestamp
-    else if (ts && ts.seconds) date = new Date(ts.seconds * 1000);
-    else return "Just now";
-
+    const date = typeof ts === "number" ? new Date(ts) : (ts instanceof Date ? ts : null);
+    if (!date || isNaN(date.getTime())) return "Just now";
     const now = new Date();
     const diff = now - date;
     const mins = Math.floor(diff / 60000);
@@ -144,46 +104,27 @@
     if (!btn) return;
     if (!btn.dataset.originalText) btn.dataset.originalText = btn.innerHTML;
     btn.disabled = !!loading;
-    if (loading) {
-      btn.innerHTML = "<span>" + escapeHtml(loadingText || "Please wait...") + "</span>";
-    } else {
-      btn.innerHTML = btn.dataset.originalText;
-    }
-  }
-
-  function clamp(n, min, max) {
-    return Math.max(min, Math.min(max, n));
-  }
-
-  function debounce(fn, delay) {
-    let t = null;
-    return function () {
-      const args = arguments;
-      clearTimeout(t);
-      t = setTimeout(() => fn.apply(null, args), delay);
-    };
+    btn.innerHTML = loading
+      ? "<span>" + escapeHtml(loadingText || "Please wait...") + "</span>"
+      : btn.dataset.originalText;
   }
 
   function initialsFromNames(names) {
     const parts = String(names || "").split(/&|\band\b|,/i).map(s => s.trim()).filter(Boolean);
-    if (parts.length >= 2) {
-      const a = parts[0].charAt(0) || "A";
-      const b = parts[1].charAt(0) || "J";
-      return (a + " & " + b).toUpperCase();
-    }
+    if (parts.length >= 2) return (parts[0].charAt(0) + " & " + parts[1].charAt(0)).toUpperCase();
     const letters = String(names || "").replace(/[^A-Za-z ]/g, " ").trim().split(/\s+/).filter(Boolean);
     if (letters.length >= 2) return (letters[0][0] + " & " + letters[1][0]).toUpperCase();
     return "A & J";
   }
 
-  // --------------------------------------------------
-  // DATA LAYER (Firebase or localStorage demo)
-  // --------------------------------------------------
-  function isFirebaseConfigured() {
-    const f = CONFIG.firebase || {};
-    return !!(f.apiKey && f.projectId && f.appId);
+  function setText(id, value) {
+    const el = $(id);
+    if (el) el.textContent = value;
   }
 
+  // --------------------------------------------------
+  // LOCAL DATA LAYER (no cloud database needed)
+  // --------------------------------------------------
   function localKey(name) {
     return "anniv_" + name;
   }
@@ -199,132 +140,27 @@
   }
 
   function writeLocal(name, value) {
-    try { localStorage.setItem(localKey(name), JSON.stringify(value)); } catch (e) {}
-  }
-
-  function seedLocalDrinksIfNeeded() {
-    const existing = readLocal("drinks", null);
-    if (Array.isArray(existing) && existing.length > 0) return existing;
-    const seeded = DEFAULT_DRINKS.map(d => Object.assign({
-      available: 0,
-      price: "Complimentary",
-      category: "Drink",
-      description: "",
-      emoji: "🥂"
-    }, d));
-    writeLocal("drinks", seeded);
-    return seeded;
-  }
-
-  async function initDataLayer() {
-    if (isFirebaseConfigured() && window.firebase) {
-      try {
-        const app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(CONFIG.firebase);
-        state.db = firebase.firestore();
-        try { state.storage = firebase.storage(); } catch (e) { state.storage = null; }
-        state.firebaseReady = true;
-        await seedFirestoreDrinksIfNeeded();
-        subscribeDrinks();
-        subscribeMemories();
-        return;
-      } catch (err) {
-        console.error("Firebase init failed, falling back to local demo:", err);
-        state.firebaseReady = false;
-      }
+    try {
+      localStorage.setItem(localKey(name), JSON.stringify(value));
+      return true;
+    } catch (e) {
+      return false;
     }
-    // Local demo fallback
-    state.firebaseReady = false;
-    state.drinks = seedLocalDrinksIfNeeded();
-    state.memories = readLocal("memories", []);
-    renderDrinks();
+  }
+
+  function initDataLayer() {
+    const list = readLocal("memories", []);
+    state.memories = Array.isArray(list) ? list : [];
     renderMemories();
   }
 
-  async function seedFirestoreDrinksIfNeeded() {
-    const ref = state.db.collection("drinks");
-    const snap = await ref.limit(1).get();
-    if (!snap.empty) return;
-    const batch = state.db.batch();
-    DEFAULT_DRINKS.forEach((d, idx) => {
-      const id = d.id || ("drink_" + idx + "_" + Date.now());
-      const docRef = ref.doc(id);
-      batch.set(docRef, {
-        name: d.name || "Drink",
-        category: d.category || "Drink",
-        description: d.description || "",
-        emoji: d.emoji || "🥂",
-        price: d.price || "Complimentary",
-        available: Number.isFinite(Number(d.available)) ? Number(d.available) : 0,
-        sortOrder: idx,
-        createdAt: firebase.firestore.FieldValue.serverTimestamp()
-      });
-    });
-    await batch.commit();
-  }
-
-  function subscribeDrinks() {
-    if (!state.firebaseReady) return;
-    if (state.unsubDrinks) state.unsubDrinks();
-    state.unsubDrinks = state.db.collection("drinks")
-      .orderBy("sortOrder", "asc")
-      .onSnapshot((snap) => {
-        const list = [];
-        snap.forEach((doc) => list.push(Object.assign({ id: doc.id }, doc.data())));
-        state.drinks = list;
-        renderDrinks();
-        // If an order modal is open, refresh its availability
-        if (state.activeDrink) {
-          const fresh = state.drinks.find(d => d.id === state.activeDrink.id);
-          if (fresh) {
-            state.activeDrink = fresh;
-            syncOrderModal();
-          }
-        }
-      }, (err) => {
-        console.error("Drinks subscription error:", err);
-        showToast("Could not load drinks. Please refresh.", "error");
-      });
-  }
-
-  function subscribeMemories() {
-    if (!state.firebaseReady) return;
-    if (state.unsubMemories) state.unsubMemories();
-    state.unsubMemories = state.db.collection("memories")
-      .orderBy("createdAt", "desc")
-      .limit(60)
-      .onSnapshot((snap) => {
-        const list = [];
-        snap.forEach((doc) => list.push(Object.assign({ id: doc.id }, doc.data())));
-        state.memories = list;
-        renderMemories();
-      }, (err) => {
-        console.error("Memories subscription error:", err);
-        // fallback to one-time read if ordering fails (e.g. missing index)
-        state.db.collection("memories").get().then((snap) => {
-          const list = [];
-          snap.forEach((doc) => list.push(Object.assign({ id: doc.id }, doc.data())));
-          list.sort((a, b) => getMillis(b.createdAt) - getMillis(a.createdAt));
-          state.memories = list;
-          renderMemories();
-        }).catch(() => {});
-      });
-  }
-
-  function getMillis(ts) {
-    if (!ts) return 0;
-    if (typeof ts === "number") return ts;
-    if (ts instanceof Date) return ts.getTime();
-    if (ts && typeof ts.toDate === "function") return ts.toDate().getTime();
-    if (ts && ts.seconds) return ts.seconds * 1000;
-    return 0;
-  }
   // --------------------------------------------------
   // RENDER: EVENT / PERSONALIZATION
   // --------------------------------------------------
   function applyEventConfig() {
     const initials = initialsFromNames(EVENT.coupleNames);
     const a = initials.split("&")[0].trim() || "A";
-    const b = initials.split("&")[1] ? initials.split("&")[1].trim() : "D";
+    const b = initials.split("&")[1] ? initials.split("&")[1].trim() : "J";
 
     const brand = $("brandInitials");
     if (brand) brand.textContent = a + " & " + b;
@@ -333,12 +169,13 @@
     if (mA) mA.textContent = a.charAt(0);
     if (mB) mB.textContent = b.charAt(0);
 
-    setText("coupleNames", ""); // handled below to keep amp styling
+    setText("coupleNames", "");
     const coupleEl = $("coupleNames");
     if (coupleEl) {
       const parts = String(EVENT.coupleNames).split(/\s*&\s*|\s+and\s+/i);
       if (parts.length >= 2) {
-        coupleEl.innerHTML = escapeHtml(parts[0].trim()) + ' <span class="names-amp">&amp;</span> ' + escapeHtml(parts.slice(1).join(" & ").trim());
+        coupleEl.innerHTML = escapeHtml(parts[0].trim()) + ' <span class="names-amp">&amp;</span> ' +
+          escapeHtml(parts.slice(1).join(" & ").trim());
       } else {
         coupleEl.textContent = EVENT.coupleNames;
       }
@@ -349,52 +186,32 @@
     setText("menuCoupleNames", EVENT.coupleNames);
     document.title = EVENT.coupleNames + " — Anniversary Celebration";
 
-    // Meta theme
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", "#f8f1ea");
-  }
-
-  function setText(id, value) {
-    const el = $(id);
-    if (el) el.textContent = value;
-  }
-
-  function applyTableUI() {
-    const label = state.table === "—" ? "Table —" : "Table " + state.table;
-    setText("tablePillText", label);
-    setText("tableBadgeValue", label);
-    setText("drinksTableLabel", label.toLowerCase() === "table —" ? "your table" : label);
-    setText("contactTableLabel", label);
-    setText("orderTableLabel", label);
+    const appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (appleTitle) appleTitle.setAttribute("content", initials + " 20th");
   }
 
   function applyGuestNameUI() {
-    const name = state.guestName || EVENT.defaultGuestName || "Lovely Guest";
-    setText("guestNameDisplay", name);
-    setText("composerName", name);
-    setText("composerInitial", getInitial(name));
-    const orderName = $("orderGuestName");
-    if (orderName && !orderName.value.trim()) orderName.value = state.guestName || "";
+    const name = (state.guestName || "").trim();
+    setText("guestNameDisplay", name || "dear guest");
+    setText("composerName", name || "You");
+    setText("composerInitial", name ? getInitial(name) : "Y");
   }
 
   // --------------------------------------------------
   // NAVIGATION
   // --------------------------------------------------
   function showScreen(name) {
-    const screens = $$(".screen");
-    screens.forEach(s => {
-      const match = s.id === "screen-" + name;
-      s.classList.toggle("screen-active", match);
+    $$(".screen").forEach(s => {
+      s.classList.toggle("screen-active", s.id === "screen-" + name);
     });
     state.activeScreen = name;
-    // Scroll top of main content for a clean transition
     const app = $("app");
     if (app) {
       const top = app.getBoundingClientRect().top + window.scrollY - 90;
       window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
     }
-    // Refresh per-screen dynamic bits
-    if (name === "drinks") renderDrinks();
   }
 
   function setupNavigation() {
@@ -403,19 +220,12 @@
       if (go) {
         const target = go.getAttribute("data-go");
         if (target) showScreen(target);
-        return;
       }
     });
-
     const enterBtn = $("enterCelebrationBtn");
-    if (enterBtn) {
-      enterBtn.addEventListener("click", () => showScreen("menu"));
-    }
-
+    if (enterBtn) enterBtn.addEventListener("click", () => showScreen("menu"));
     const brand = $("brandHome");
-    if (brand) {
-      brand.addEventListener("click", () => showScreen("welcome"));
-    }
+    if (brand) brand.addEventListener("click", () => showScreen("welcome"));
   }
 
   // --------------------------------------------------
@@ -450,6 +260,7 @@
     }
     setGuestName(val);
     applyGuestNameUI();
+    updateWhatsAppLinks();
     closeNameModal();
     showToast("Lovely to have you, " + val.split(/\s+/)[0] + "!", "success");
   }
@@ -469,291 +280,13 @@
   }
 
   function releaseBodyScroll() {
-    // Only release if no other modals are open
     const anyOpen = $$(".modal.is-open").length > 0;
     const lightboxOpen = $("lightbox") && $("lightbox").classList.contains("is-open");
     document.body.style.overflow = (anyOpen || lightboxOpen) ? "hidden" : "";
   }
 
   // --------------------------------------------------
-  // DRINKS RENDERING & FILTERING
-  // --------------------------------------------------
-  function getFilteredDrinks() {
-    const all = Array.isArray(state.drinks) ? state.drinks.slice() : [];
-    const filter = state.drinksFilter;
-    let list = filter === "all" ? all : all.filter(d => (d.category || "").toLowerCase() === filter.toLowerCase());
-    // sort: available first, then by sortOrder/name
-    list.sort((a, b) => {
-      const aOut = Number(a.available) <= 0 ? 1 : 0;
-      const bOut = Number(b.available) <= 0 ? 1 : 0;
-      if (aOut !== bOut) return aOut - bOut;
-      const sa = Number.isFinite(Number(a.sortOrder)) ? Number(a.sortOrder) : 999;
-      const sb = Number.isFinite(Number(b.sortOrder)) ? Number(b.sortOrder) : 999;
-      if (sa !== sb) return sa - sb;
-      return String(a.name || "").localeCompare(String(b.name || ""));
-    });
-    return list;
-  }
-
-  function renderDrinks() {
-    const grid = $("drinksGrid");
-    const empty = $("drinksEmpty");
-    if (!grid) return;
-
-    const list = getFilteredDrinks();
-    grid.innerHTML = "";
-
-    if (list.length === 0) {
-      if (empty) empty.hidden = false;
-      return;
-    }
-    if (empty) empty.hidden = true;
-
-    list.forEach((drink) => {
-      const available = Number(drink.available);
-      const isOut = !Number.isFinite(available) || available <= 0;
-      const isLow = !isOut && available <= 5;
-
-      const card = document.createElement("article");
-      card.className = "drink-card" + (isOut ? " is-unavailable" : "");
-      card.innerHTML = `
-        <div class="drink-card-top">
-          <div class="drink-emoji" aria-hidden="true">${escapeHtml(drink.emoji || "🥂")}</div>
-          <span class="drink-category">${escapeHtml(drink.category || "Drink")}</span>
-        </div>
-        <h3 class="drink-name">${escapeHtml(drink.name || "Drink")}</h3>
-        <p class="drink-desc">${escapeHtml(drink.description || "")}</p>
-        <div class="drink-footer">
-          <div>
-            <p class="drink-price">${escapeHtml(drink.price || "Complimentary")}</p>
-            <p class="drink-availability ${isOut ? "is-out" : isLow ? "is-low" : ""}">
-              ${isOut ? "Sold out" : (isLow ? "Only " + available + " left" : available + " available")}
-            </p>
-          </div>
-          <button class="btn-order" data-drink-id="${escapeHtml(drink.id)}" ${isOut ? "disabled" : ""}>
-            ${isOut ? "Unavailable" : "Order"}
-          </button>
-        </div>
-      `;
-      grid.appendChild(card);
-    });
-  }
-
-  function setupDrinkFilters() {
-    const wrap = $("drinkFilters");
-    if (!wrap) return;
-    wrap.addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-filter]");
-      if (!btn) return;
-      const filter = btn.getAttribute("data-filter") || "all";
-      state.drinksFilter = filter;
-      $$(".pill", wrap).forEach(p => p.classList.toggle("pill-active", p.getAttribute("data-filter") === filter));
-      renderDrinks();
-    });
-
-    // Delegate order button clicks
-    const grid = $("drinksGrid");
-    if (grid) {
-      grid.addEventListener("click", (e) => {
-        const btn = e.target.closest("[data-drink-id]");
-        if (!btn || btn.disabled) return;
-        const id = btn.getAttribute("data-drink-id");
-        const drink = state.drinks.find(d => d.id === id);
-        if (drink) openOrderModal(drink);
-      });
-    }
-  }
-  // --------------------------------------------------
-  // ORDER MODAL & PLACEMENT
-  // --------------------------------------------------
-  function openOrderModal(drink) {
-    state.activeDrink = drink;
-    $("orderError").textContent = "";
-    setText("orderDrinkEmoji", drink.emoji || "🥂");
-    setText("orderDrinkName", drink.name || "Drink");
-    setText("orderDrinkMeta", (drink.category || "Drink") + (drink.price ? " · " + drink.price : ""));
-    syncOrderModal();
-
-    const nameInput = $("orderGuestName");
-    if (nameInput) nameInput.value = state.guestName || nameInput.value || "";
-    const note = $("orderNote");
-    if (note) note.value = "";
-    const qty = $("orderQty");
-    if (qty) qty.value = "1";
-
-    const modal = $("orderModal");
-    modal.classList.add("is-open");
-    modal.setAttribute("aria-hidden", "false");
-    document.body.style.overflow = "hidden";
-  }
-
-  function syncOrderModal() {
-    const drink = state.activeDrink;
-    if (!drink) return;
-    const available = Math.max(0, Number(drink.available) || 0);
-    setText("orderDrinkAvail", String(available));
-    const qty = $("orderQty");
-    if (qty) {
-      qty.max = String(Math.max(1, available));
-      const current = Number(qty.value) || 1;
-      if (available > 0) qty.value = String(clamp(current, 1, available));
-      else qty.value = "1";
-    }
-    const hint = $("qtyHint");
-    if (hint) {
-      if (available <= 0) hint.textContent = "This drink is currently unavailable.";
-      else if (available === 1) hint.textContent = "Only 1 left.";
-      else hint.textContent = "You can order up to " + available + ".";
-    }
-    const placeBtn = $("placeOrderBtn");
-    if (placeBtn) placeBtn.disabled = available <= 0;
-  }
-
-  function closeOrderModal() {
-    const modal = $("orderModal");
-    if (!modal) return;
-    modal.classList.remove("is-open");
-    modal.setAttribute("aria-hidden", "true");
-    state.activeDrink = null;
-    $("orderError").textContent = "";
-    releaseBodyScroll();
-  }
-
-  function setupOrderModal() {
-    $("orderModalBackdrop") && $("orderModalBackdrop").addEventListener("click", closeOrderModal);
-    $("orderModalClose") && $("orderModalClose").addEventListener("click", closeOrderModal);
-
-    $("qtyMinus") && $("qtyMinus").addEventListener("click", () => adjustQty(-1));
-    $("qtyPlus") && $("qtyPlus").addEventListener("click", () => adjustQty(1));
-
-    const qty = $("orderQty");
-    if (qty) {
-      qty.addEventListener("input", () => {
-        const drink = state.activeDrink;
-        const max = drink ? Math.max(1, Number(drink.available) || 1) : 99;
-        let v = parseInt(qty.value, 10);
-        if (!Number.isFinite(v) || v < 1) v = 1;
-        if (v > max) v = max;
-        qty.value = String(v);
-      });
-    }
-
-    $("placeOrderBtn") && $("placeOrderBtn").addEventListener("click", placeOrder);
-  }
-
-  function adjustQty(delta) {
-    const qty = $("orderQty");
-    if (!qty) return;
-    const drink = state.activeDrink;
-    const max = drink ? Math.max(1, Number(drink.available) || 1) : 99;
-    let v = parseInt(qty.value, 10);
-    if (!Number.isFinite(v)) v = 1;
-    v = clamp(v + delta, 1, max);
-    qty.value = String(v);
-  }
-
-  async function placeOrder() {
-    const err = $("orderError");
-    err.textContent = "";
-    const drink = state.activeDrink;
-    if (!drink) { err.textContent = "No drink selected."; return; }
-
-    const name = ($("orderGuestName").value || "").trim().slice(0, 40);
-    const note = ($("orderNote").value || "").trim().slice(0, 100);
-    const qty = clamp(parseInt($("orderQty").value, 10) || 1, 1, 99);
-    const available = Number(drink.available) || 0;
-
-    if (!name) { err.textContent = "Please enter your name so we know who the order is for."; $("orderGuestName").focus(); return; }
-    if (available <= 0) { err.textContent = "Sorry, this drink is no longer available."; return; }
-    if (qty > available) { err.textContent = "Only " + available + " left. Please reduce the quantity."; return; }
-
-    // Save guest name for convenience
-    setGuestName(name);
-    applyGuestNameUI();
-
-    const placeBtn = $("placeOrderBtn");
-    setButtonLoading(placeBtn, true, "Placing order...");
-
-    try {
-      if (state.firebaseReady) {
-        await placeOrderFirebase(drink, { name, note, qty });
-      } else {
-        await placeOrderLocal(drink, { name, note, qty });
-      }
-      closeOrderModal();
-      showToast("Your order has been placed! We'll bring it to " + (state.table === "—" ? "your table" : "Table " + state.table) + ".", "success");
-    } catch (e) {
-      console.error("Order failed:", e);
-      const msg = (e && e.message) ? e.message : "Could not place the order. Please try again.";
-      err.textContent = msg;
-      showToast(msg, "error");
-    } finally {
-      setButtonLoading(placeBtn, false);
-    }
-  }
-
-  async function placeOrderFirebase(drink, details) {
-    const drinkRef = state.db.collection("drinks").doc(drink.id);
-    const orderRef = state.db.collection("orders").doc();
-
-    await state.db.runTransaction(async (tx) => {
-      const snap = await tx.get(drinkRef);
-      if (!snap.exists) throw new Error("This drink is no longer available.");
-      const data = snap.data() || {};
-      const available = Number(data.available) || 0;
-      if (available < details.qty) {
-        throw new Error("Only " + available + " left. Please adjust your quantity.");
-      }
-      tx.update(drinkRef, {
-        available: available - details.qty
-      });
-      tx.set(orderRef, {
-        drinkId: drink.id,
-        drinkName: data.name || drink.name || "Drink",
-        drinkEmoji: data.emoji || drink.emoji || "🥂",
-        category: data.category || drink.category || "",
-        quantity: details.qty,
-        guestName: details.name,
-        note: details.note || "",
-        table: state.table,
-        status: "new",
-        createdAt: firebase.firestore.FieldValue.serverTimestamp()
-      });
-    });
-  }
-
-  async function placeOrderLocal(drink, details) {
-    // Simulate small delay
-    await new Promise(r => setTimeout(r, 300));
-    const drinks = readLocal("drinks", []);
-    const idx = drinks.findIndex(d => d.id === drink.id);
-    if (idx === -1) throw new Error("This drink is no longer available.");
-    const available = Number(drinks[idx].available) || 0;
-    if (available < details.qty) throw new Error("Only " + available + " left. Please adjust your quantity.");
-    drinks[idx].available = available - details.qty;
-    writeLocal("drinks", drinks);
-
-    const orders = readLocal("orders", []);
-    orders.unshift({
-      id: uid("order"),
-      drinkId: drink.id,
-      drinkName: drink.name,
-      drinkEmoji: drink.emoji || "🥂",
-      category: drink.category || "",
-      quantity: details.qty,
-      guestName: details.name,
-      note: details.note || "",
-      table: state.table,
-      status: "new",
-      createdAt: Date.now()
-    });
-    writeLocal("orders", orders);
-
-    state.drinks = drinks;
-    renderDrinks();
-  }
-  // --------------------------------------------------
-  // MEMORIES / PHOTO LIBRARY
+  // MEMORIES / CAMERA
   // --------------------------------------------------
   function setupMemories() {
     const caption = $("memoryCaption");
@@ -764,8 +297,10 @@
       update();
     }
 
-    const fileInput = $("memoryPhotoInput");
-    if (fileInput) fileInput.addEventListener("change", handlePhotoSelection);
+    ["memoryPhotoInput", "memoryGalleryInput"].forEach((id) => {
+      const input = $(id);
+      if (input) input.addEventListener("change", handlePhotoSelection);
+    });
 
     const removeBtn = $("removePhotoBtn");
     if (removeBtn) removeBtn.addEventListener("click", clearSelectedPhoto);
@@ -798,8 +333,7 @@
       const wrap = $("photoPreviewWrap");
       if (preview) preview.src = state.selectedPhotoDataUrl;
       if (wrap) wrap.hidden = false;
-      const note = $("photoPickerNote");
-      if (note) note.textContent = file.name;
+      setText("photoPickerNote", "Photo ready: " + (file.name || "camera photo"));
     };
     reader.readAsDataURL(file);
   }
@@ -807,107 +341,117 @@
   function clearSelectedPhoto() {
     state.selectedPhotoFile = null;
     state.selectedPhotoDataUrl = null;
-    const input = $("memoryPhotoInput");
-    if (input) input.value = "";
+    ["memoryPhotoInput", "memoryGalleryInput"].forEach((id) => {
+      const input = $(id);
+      if (input) input.value = "";
+    });
     const preview = $("photoPreview");
     const wrap = $("photoPreviewWrap");
     if (preview) preview.src = "";
     if (wrap) wrap.hidden = true;
-    const note = $("photoPickerNote");
-    if (note) note.textContent = "Optional — JPG/PNG, up to 6MB";
+    setText("photoPickerNote", "Camera or gallery · JPG/PNG, up to 6MB");
+  }
+
+  // Compress photo to a small JPEG data URL so many photos fit in browser storage.
+  function compressPhoto(file, maxSide, quality) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const src = reader.result;
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+            const w = Math.max(1, Math.round((img.width || 1) * scale));
+            const h = Math.max(1, Math.round((img.height || 1) * scale));
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#FFFFFF";
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          } catch (e) {
+            reject(e);
+          }
+        };
+        img.onerror = () => reject(new Error("Could not process the photo."));
+        img.src = src;
+      };
+      reader.onerror = () => reject(new Error("Could not read the photo."));
+      reader.readAsDataURL(file);
+    });
   }
 
   async function postMemory() {
     const captionEl = $("memoryCaption");
     const caption = (captionEl ? captionEl.value : "").trim().slice(0, 280);
-    const name = (state.guestName || "").trim() || EVENT.defaultGuestName || "Lovely Guest";
+    const name = (state.guestName || "").trim();
     const file = state.selectedPhotoFile;
-    const dataUrl = state.selectedPhotoDataUrl;
 
+    // Caption is optional, photo is optional, but at least one of the two is needed
     if (!caption && !file) {
-      showToast("Please add a message or a photo to share.", "error");
+      showToast("Take a photo or write a short message to save.", "error");
       return;
     }
 
-    // Make sure we have a name
-    if (!state.guestName) {
-      // Use a gentle prompt
+    if (!name) {
       openNameModal();
-      showToast("Please add your name before posting.", "error");
+      showToast("Please enter your name first so the hosts know who shared it.", "error");
       return;
     }
 
     const btn = $("postMemoryBtn");
-    setButtonLoading(btn, true, "Sharing...");
+    setButtonLoading(btn, true, "Saving...");
 
     try {
-      if (state.firebaseReady) {
-        await postMemoryFirebase({ caption, name, file });
-      } else {
-        await postMemoryLocal({ caption, name, dataUrl });
+      let photoDataUrl = "";
+      if (file) {
+        photoDataUrl = await compressPhoto(file, 1100, 0.72);
       }
 
-      // Reset composer
+      const memories = readLocal("memories", []);
+      if (!Array.isArray(memories)) memories.length = 0;
+      memories.unshift({
+        id: uid("mem"),
+        guestName: name,
+        caption: caption,
+        photoURL: photoDataUrl,
+        hidden: false,
+        createdAt: Date.now()
+      });
+
+      // Try progressively smaller photo if the browser storage quota is tight
+      let saved = writeLocal("memories", memories);
+      if (!saved && photoDataUrl) {
+        memories[0].photoURL = await compressPhoto(file, 700, 0.55);
+        saved = writeLocal("memories", memories);
+      }
+      if (!saved) {
+        memories[0].photoURL = "";
+        saved = writeLocal("memories", memories);
+        if (!saved) throw new Error("This phone's storage is full. Please free up some space and try again.");
+        showToast("Saved your message, but this phone couldn't store the photo — try sending the photo to the hosts on WhatsApp.", "error");
+      }
+
+      state.memories = memories;
+      renderMemories();
+
       if (captionEl) captionEl.value = "";
-      const count = $("captionCount");
-      if (count) count.textContent = "0";
+      setText("captionCount", "0");
       clearSelectedPhoto();
 
-      showToast("Your memory has been shared. Thank you!", "success");
+      const savedCard = $("postSavedCard");
+      if (savedCard) savedCard.hidden = false;
+      updateWhatsAppLinks();
+      showToast("Saved for the hosts! All memories will be posted together tomorrow morning.", "success");
     } catch (e) {
-      console.error("Post memory failed:", e);
-      showToast("Could not share your memory. Please try again.", "error");
+      console.error("Save memory failed:", e);
+      showToast(e && e.message ? e.message : "Could not save your memory. Please try again.", "error");
     } finally {
       setButtonLoading(btn, false);
     }
-  }
-
-  async function postMemoryFirebase({ caption, name, file }) {
-    let photoURL = "";
-    let photoPath = "";
-
-    if (file && state.storage) {
-      const safeName = (file.name || "photo").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 60);
-      photoPath = "memories/" + Date.now() + "_" + Math.random().toString(36).slice(2, 8) + "_" + safeName;
-      const storageRef = state.storage.ref().child(photoPath);
-      const metadata = { contentType: file.type || "image/jpeg" };
-      await storageRef.put(file, metadata);
-      photoURL = await storageRef.getDownloadURL();
-    } else if (file && !state.storage) {
-      // If Storage isn't enabled, fall back to storing nothing for photo but keep message
-      // (or we could store a data URL, but Firestore has size limits)
-      throw new Error("Photo upload is not available (Storage not configured). You can still post a message.");
-    }
-
-    await state.db.collection("memories").add({
-      guestName: name,
-      caption: caption || "",
-      photoURL: photoURL,
-      photoPath: photoPath,
-      table: state.table,
-      hidden: false,
-      createdAt: firebase.firestore.FieldValue.serverTimestamp()
-    });
-  }
-
-  async function postMemoryLocal({ caption, name, dataUrl }) {
-    await new Promise(r => setTimeout(r, 250));
-    const memories = readLocal("memories", []);
-    memories.unshift({
-      id: uid("mem"),
-      guestName: name,
-      caption: caption || "",
-      photoURL: dataUrl || "",
-      photoPath: "",
-      table: state.table,
-      hidden: false,
-      createdAt: Date.now()
-    });
-    // Keep local storage small (drop oldest if too many or very large)
-    const trimmed = memories.slice(0, 40);
-    writeLocal("memories", trimmed);
-    state.memories = trimmed;
-    renderMemories();
   }
 
   function renderMemories() {
@@ -916,16 +460,17 @@
     const countEl = $("memoriesCount");
     if (!grid) return;
 
-    // Show only non-hidden memories to guests
     const list = (Array.isArray(state.memories) ? state.memories : []).filter(m => !m.hidden);
     grid.innerHTML = "";
 
     if (countEl) {
-      countEl.textContent = list.length + (list.length === 1 ? " memory shared" : " memories shared");
+      countEl.textContent = list.length + (list.length === 1 ? " saved moment" : " saved moments");
     }
 
     if (list.length === 0) {
       if (empty) empty.hidden = false;
+      const card = $("postSavedCard");
+      if (card) card.hidden = true;
       return;
     }
     if (empty) empty.hidden = true;
@@ -938,13 +483,11 @@
       const caption = (m.caption || "").trim();
       const captionHtml = caption
         ? '<p class="memory-caption">' + escapeHtml(caption) + '</p>'
-        : '<p class="memory-caption is-empty">Shared a photo</p>';
+        : '<p class="memory-caption is-empty">Photo only — no caption</p>';
 
       const photoHtml = hasPhoto
-        ? '<div class="memory-photo-wrap"><img class="memory-photo" src="' + escapeHtml(m.photoURL) + '" alt="Memory shared by ' + escapeHtml(m.guestName || "guest") + '" loading="lazy" data-full="' + escapeHtml(m.photoURL) + '" data-caption="' + escapeHtml(caption) + '" /></div>'
-        : '<div class="memory-photo-wrap"><div class="memory-photo-fallback"><span>“' + escapeHtml(caption ? caption.slice(0, 60) + (caption.length > 60 ? "…" : "") : "A lovely moment") + '”</span></div></div>';
-
-      const tableLabel = m.table && m.table !== "—" ? "Table " + escapeHtml(m.table) : "A guest";
+        ? '<div class="memory-photo-wrap"><img class="memory-photo" src="' + escapeHtml(m.photoURL) + '" alt="Memory by ' + escapeHtml(m.guestName || "guest") + '" loading="lazy" data-full="' + escapeHtml(m.photoURL) + '" data-caption="' + escapeHtml(caption) + '" /></div>'
+        : '<div class="memory-photo-wrap"><div class="memory-photo-fallback"><span>“' + escapeHtml(caption.slice(0, 60) + (caption.length > 60 ? "…" : "")) + '”</span></div></div>';
 
       card.innerHTML = `
         ${photoHtml}
@@ -955,7 +498,7 @@
           </div>
           ${captionHtml}
           <div class="memory-footer">
-            <span>${tableLabel}</span>
+            <span>Saved for tomorrow's gallery</span>
             <span aria-hidden="true">♥</span>
           </div>
         </div>
@@ -963,6 +506,7 @@
       grid.appendChild(card);
     });
   }
+
   // --------------------------------------------------
   // LIGHTBOX
   // --------------------------------------------------
@@ -972,9 +516,7 @@
       grid.addEventListener("click", (e) => {
         const img = e.target.closest(".memory-photo");
         if (!img) return;
-        const src = img.getAttribute("data-full") || img.getAttribute("src");
-        const caption = img.getAttribute("data-caption") || "";
-        openLightbox(src, caption);
+        openLightbox(img.getAttribute("data-full") || img.getAttribute("src"), img.getAttribute("data-caption") || "");
       });
     }
     $("lightboxClose") && $("lightboxClose").addEventListener("click", closeLightbox);
@@ -1007,60 +549,379 @@
   }
 
   // --------------------------------------------------
-  // CONTACT
+  // WHATSAPP HELP + SEND MOMENTS TO HOSTS
   // --------------------------------------------------
-  function setupContact() {
+  function whatsappUrl(message) {
+    const num = (EVENT.whatsappNumber || "").replace(/[^\d]/g, "");
+    if (!num) return "";
+    return "https://wa.me/" + num + "?text=" + encodeURIComponent(message);
+  }
+
+  function updateWhatsAppLinks() {
+    const guest = (state.guestName || "").trim();
+    const who = guest ? " This is " + guest + "." : "";
+
+    // General help link on memories screen
+    const help = $("helpWhatsappBtn");
+    if (help) {
+      const url = whatsappUrl("Hello!" + who + " I need a little help with the " + (EVENT.coupleNames || "anniversary") + " website.");
+      if (url) { help.href = url; help.classList.remove("is-disabled"); }
+      else { help.href = "#"; help.classList.add("is-disabled"); }
+    }
+
+    // "Send my moments to the hosts" link (shown after posting)
+    const send = $("sendMomentsBtn");
+    if (send) {
+      const saved = (Array.isArray(state.memories) ? state.memories : []).filter(m => !m.hidden);
+      const photos = saved.filter(m => m.photoURL).length;
+      let msg = "Hello!" + who + " Here are my " + (EVENT.coupleNames || "anniversary") + " moments for tomorrow morning's gallery:\n";
+      saved.slice(0, 12).forEach((m, i) => {
+        msg += (i + 1) + ". " + ((m.caption || "").trim() || "📷 photo") + "\n";
+      });
+      if (photos > 0) msg += "\nI have " + photos + " photo(s) — I'll attach them in this chat.";
+      const url = whatsappUrl(msg);
+      if (url) { send.href = url; send.classList.remove("is-disabled"); }
+      else { send.href = "#"; send.classList.add("is-disabled"); }
+    }
+  }
+
+  // --------------------------------------------------
+  // TIP THE HOST (Tanzania mobile money / mobile banking)
+  // --------------------------------------------------
+  const TIP_METHODS = {
+    vodacom: {
+      label: "Vodacom M-Pesa",
+      defaultUssd: "*150*00#",
+      steps: "Dial *150*00#, choose Send Money, enter the host's number and your amount."
+    },
+    airtel: {
+      label: "Airtel Money",
+      defaultUssd: "*150*60#",
+      steps: "Dial *150*60#, choose Send Money, enter the host's number and your amount."
+    },
+    yas: {
+      label: "Yas Pesa",
+      defaultUssd: "*150*01#",
+      steps: "Dial *150*01# (Yas / Tigo Pesa), choose Send Money, enter the host's number and your amount."
+    },
+    halopesa: {
+      label: "HaloPesa",
+      defaultUssd: "*150*88#",
+      steps: "Dial *150*88#, choose Send Money, enter the host's number and your amount."
+    },
+    azampesa: {
+      label: "AzamPesa",
+      defaultUssd: "*150*50#",
+      steps: "Dial *150*50#, choose Send Money, enter the host's number and your amount."
+    },
+    bank: {
+      label: "Mobile banking / other app",
+      defaultUssd: "",
+      steps: "Open your banking app (NMB, CRDB, NBC, ABC, etc.) or any other money app you use, choose Send Money / Transfer, and enter the host's number and your amount."
+    }
+  };
+
+  function getTipRecipient(network) {
+    const numbers = (CONFIG.event && CONFIG.event.mobileMoneyNumbers) || {};
+    return String(numbers[network] || EVENT.tipNumber || EVENT.phoneNumber || "").trim();
+  }
+
+  function getTipUssd(network) {
+    const overrides = (CONFIG.event && CONFIG.event.mobileMoneyUssd) || {};
+    return String(overrides[network] || TIP_METHODS[network].defaultUssd || "").trim();
+  }
+
+  function formatTzs(amount) {
+    const n = Number(amount);
+    if (!isFinite(n) || n <= 0) return "";
+    return n.toLocaleString("en-TZ", { maximumFractionDigits: 0 });
+  }
+
+  function getTipAmount() {
+    const input = $("tipAmount");
+    const n = Number(input ? String(input.value).trim() : 0);
+    return isFinite(n) && n > 0 ? n : 0;
+  }
+
+  function updateTipWhatsAppLink() {
     const wa = $("whatsappBtn");
-    const call = $("callBtn");
-    const fallback = $("contactFallback");
+    if (!wa) return;
+    const method = TIP_METHODS[state.tipNetwork] || TIP_METHODS.vodacom;
+    const amount = getTipAmount();
+    const recipient = getTipRecipient(state.tipNetwork);
+    const guest = (state.guestName || "").trim();
+    let message = "Hello!" + (guest ? " This is " + guest + "." : "") +
+      " Wishing " + (EVENT.coupleNames || "you") + " a wonderful anniversary!";
+    if (amount) message += " I've sent (or am sending) a tip of TZS " + formatTzs(amount) + " via " + method.label + ".";
+    else message += " I'd love to send a little tip with love.";
+    if (recipient) message += " Sent to " + recipient + ".";
 
-    const tableLabel = state.table === "—" ? "a guest table" : "Table " + state.table;
-    const message = "Hello! This is " + (state.guestName || "a guest") + " from " + tableLabel +
-      " at " + (EVENT.coupleNames || "the anniversary celebration") + ". I need some assistance, please.";
-    const encoded = encodeURIComponent(message);
+    const url = whatsappUrl(message);
+    if (url) {
+      wa.href = url;
+      wa.classList.remove("is-disabled");
+    } else {
+      wa.href = "#";
+      wa.classList.add("is-disabled");
+    }
+  }
 
-    let hasContact = false;
+  function renderTipDetails() {
+    const method = TIP_METHODS[state.tipNetwork] || TIP_METHODS.vodacom;
+    const amount = getTipAmount();
+    const recipient = getTipRecipient(state.tipNetwork);
+    const ussd = getTipUssd(state.tipNetwork);
 
-    if (wa) {
-      const num = (EVENT.whatsappNumber || "").replace(/[^\d]/g, "");
-      if (num) {
-        wa.href = "https://wa.me/" + num + "?text=" + encoded;
-        wa.classList.remove("is-disabled");
-        hasContact = true;
+    setText("tipMethodTitle", method.label);
+    setText("tipMethodText", method.steps);
+    setText("tipRecipientNumber", recipient || "Not set yet (ask the host)");
+
+    const summary = $("tipSummary");
+    if (summary) {
+      summary.textContent = amount
+        ? "Your tip: TZS " + formatTzs(amount) + " via " + method.label
+        : "Enter any amount above to see your payment details.";
+    }
+
+    const block = $("tipCopyBlock");
+    if (block) {
+      if (amount) {
+        const lines = [
+          (EVENT.coupleNames || "Anniversary") + " — Tip details",
+          "Network / app: " + method.label,
+          "Amount: TZS " + formatTzs(amount)
+        ];
+        if (recipient) lines.push("Send to: " + recipient);
+        if (ussd) lines.push("USSD: " + ussd);
+        lines.push(method.steps);
+        block.textContent = lines.join("\n");
+        block.hidden = false;
       } else {
-        wa.href = "#";
-        wa.classList.add("is-disabled");
-        wa.addEventListener("click", (e) => {
-          if (wa.classList.contains("is-disabled")) {
-            e.preventDefault();
-            showToast("WhatsApp number hasn't been set up yet.", "error");
-          }
-        });
+        block.textContent = "";
+        block.hidden = true;
       }
     }
 
+    const ussdBtn = $("tipUssdBtn");
+    if (ussdBtn) {
+      if (ussd) {
+        ussdBtn.hidden = false;
+        ussdBtn.href = "tel:" + ussd.replace(/\*/g, "%2A").replace(/#/g, "%23");
+        setText("tipUssdLabel", "Dial " + ussd);
+      } else {
+        ussdBtn.hidden = true;
+      }
+    }
+
+    updateTipWhatsAppLink();
+  }
+
+  async function copyTipDetails() {
+    const amount = getTipAmount();
+    if (!amount) {
+      showToast("Please enter your tip amount first.", "error");
+      const input = $("tipAmount");
+      if (input) input.focus();
+      return;
+    }
+    const method = TIP_METHODS[state.tipNetwork] || TIP_METHODS.vodacom;
+    const recipient = getTipRecipient(state.tipNetwork);
+    const ussd = getTipUssd(state.tipNetwork);
+    const lines = [
+      (EVENT.coupleNames || "Anniversary") + " — Tip details",
+      "Network / app: " + method.label,
+      "Amount: TZS " + formatTzs(amount)
+    ];
+    if (recipient) lines.push("Send to: " + recipient);
+    if (ussd) lines.push("USSD: " + ussd);
+    lines.push(method.steps);
+    const text = lines.join("\n");
+
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const area = document.createElement("textarea");
+        area.value = text;
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand("copy");
+        area.remove();
+      }
+      showToast("Payment details copied. Paste them into your mobile money app.", "success");
+    } catch (e) {
+      console.warn("Copy failed:", e);
+      showToast("Could not copy automatically — you can select and copy the details shown.", "error");
+    }
+  }
+
+  function setupContact() {
+    const amountInput = $("tipAmount");
+    if (amountInput) amountInput.addEventListener("input", renderTipDetails);
+
+    const chips = $("tipQuickAmounts");
+    if (chips) {
+      chips.addEventListener("click", (e) => {
+        const chip = e.target.closest("[data-amount]");
+        if (!chip || !amountInput) return;
+        amountInput.value = chip.getAttribute("data-amount");
+        $$(".tip-chip", chips).forEach(c => c.classList.toggle("is-selected", c === chip));
+        renderTipDetails();
+      });
+    }
+
+    const networks = $("tipNetworks");
+    if (networks) {
+      networks.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-network]");
+        if (!btn) return;
+        const net = btn.getAttribute("data-network");
+        if (!TIP_METHODS[net]) return;
+        state.tipNetwork = net;
+        $$(".tip-network", networks).forEach(b => b.classList.toggle("is-selected", b === btn));
+        renderTipDetails();
+      });
+    }
+
+    const copyBtn = $("tipCopyBtn");
+    if (copyBtn) copyBtn.addEventListener("click", copyTipDetails);
+
+    const call = $("callBtn");
     if (call) {
       const phone = (EVENT.phoneNumber || "").trim();
       if (phone) {
-        const tel = phone.replace(/[^\d+]/g, "");
-        call.href = "tel:" + tel;
+        call.href = "tel:" + phone.replace(/[^\d+]/g, "");
         call.classList.remove("is-disabled");
-        hasContact = true;
       } else {
         call.href = "#";
         call.classList.add("is-disabled");
-        call.addEventListener("click", (e) => {
-          if (call.classList.contains("is-disabled")) {
-            e.preventDefault();
-            showToast("Phone number hasn't been set up yet.", "error");
-          }
-        });
       }
     }
 
-    if (fallback) {
-      fallback.hidden = hasContact;
+    const hasContact = !!((EVENT.whatsappNumber || "").replace(/[^\d]/g, "") ||
+      (EVENT.phoneNumber || "").trim() || getTipRecipient(state.tipNetwork));
+    const fallback = $("contactFallback");
+    if (fallback) fallback.hidden = hasContact;
+
+    $$(".contact-btn.is-disabled, .btn-primary.is-disabled").forEach((el) => {
+      if (el.dataset.disabledBound) return;
+      el.dataset.disabledBound = "1";
+      el.addEventListener("click", (e) => {
+        if (el.classList.contains("is-disabled")) {
+          e.preventDefault();
+          showToast("This number hasn't been set up yet by the host.", "error");
+        }
+      });
+    });
+
+    renderTipDetails();
+    updateWhatsAppLinks();
+  }
+
+  // --------------------------------------------------
+  // INSTALL / SAVE TO HOME SCREEN (PWA)
+  // --------------------------------------------------
+  function isStandalone() {
+    return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+      window.navigator.standalone === true;
+  }
+
+  function isIos() {
+    return /iP(hone|ad|od)/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  }
+
+  function updateInstallButtons() {
+    const show = !state.installed && !isStandalone();
+    const topBtn = $("installAppBtn");
+    const menuBtn = $("menuInstallBtn");
+    const postBtn = $("postInstallBtn");
+    if (topBtn) topBtn.hidden = !show;
+    if (menuBtn) menuBtn.hidden = !show;
+    if (postBtn) postBtn.hidden = !show;
+  }
+
+  function openInstallModal() {
+    const modal = $("installModal");
+    if (!modal) return;
+    const canPrompt = !!state.deferredInstallPrompt;
+    const nowBtn = $("installNowBtn");
+    if (nowBtn) nowBtn.hidden = !canPrompt;
+    const iosSteps = $("installStepsIos");
+    const androidSteps = $("installStepsAndroid");
+    if (iosSteps) iosSteps.hidden = !(isIos() || !canPrompt);
+    if (androidSteps) androidSteps.hidden = isIos() || canPrompt;
+    const lead = $("installModalLead");
+    if (lead) {
+      lead.textContent = canPrompt
+        ? "Tap below to add " + (EVENT.coupleNames || "this app") + " to your phone. No app store needed."
+        : "Optional: add this app to your phone so you can open the full memory collection tomorrow morning — no app store needed.";
     }
+    modal.classList.add("is-open");
+    modal.setAttribute("aria-hidden", "false");
+    document.body.style.overflow = "hidden";
+  }
+
+  function closeInstallModal() {
+    const modal = $("installModal");
+    if (!modal) return;
+    modal.classList.remove("is-open");
+    modal.setAttribute("aria-hidden", "true");
+    releaseBodyScroll();
+  }
+
+  async function triggerNativeInstall() {
+    const promptEvent = state.deferredInstallPrompt;
+    if (!promptEvent) { openInstallModal(); return; }
+    closeInstallModal();
+    try {
+      await promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
+      if (choice && choice.outcome === "accepted") {
+        state.installed = true;
+        state.deferredInstallPrompt = null;
+        updateInstallButtons();
+        showToast("App added to your home screen!", "success");
+      }
+    } catch (e) {
+      console.warn("Install prompt failed:", e);
+      showToast("Use your browser menu to add this app to your home screen.", "error");
+    }
+  }
+
+  function setupInstall() {
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      state.deferredInstallPrompt = e;
+      updateInstallButtons();
+    });
+    window.addEventListener("appinstalled", () => {
+      state.installed = true;
+      state.deferredInstallPrompt = null;
+      updateInstallButtons();
+    });
+
+    const topBtn = $("installAppBtn");
+    const menuBtn = $("menuInstallBtn");
+    const postBtn = $("postInstallBtn");
+    if (topBtn) topBtn.addEventListener("click", () => {
+      if (state.deferredInstallPrompt) triggerNativeInstall();
+      else openInstallModal();
+    });
+    if (menuBtn) menuBtn.addEventListener("click", openInstallModal);
+    if (postBtn) postBtn.addEventListener("click", () => {
+      if (state.deferredInstallPrompt) triggerNativeInstall();
+      else openInstallModal();
+    });
+
+    const nowBtn = $("installNowBtn");
+    if (nowBtn) nowBtn.addEventListener("click", triggerNativeInstall);
+    $("installModalBackdrop") && $("installModalBackdrop").addEventListener("click", closeInstallModal);
+    $("installModalClose") && $("installModalClose").addEventListener("click", closeInstallModal);
+
+    updateInstallButtons();
   }
 
   // --------------------------------------------------
@@ -1070,7 +931,7 @@
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         if ($("lightbox") && $("lightbox").classList.contains("is-open")) { closeLightbox(); return; }
-        if ($("orderModal") && $("orderModal").classList.contains("is-open")) { closeOrderModal(); return; }
+        if ($("installModal") && $("installModal").classList.contains("is-open")) { closeInstallModal(); return; }
         if ($("nameModal") && $("nameModal").classList.contains("is-open")) { closeNameModal(); return; }
       }
     });
@@ -1079,28 +940,20 @@
   // --------------------------------------------------
   // INIT
   // --------------------------------------------------
-  async function init() {
-    state.table = getTableFromUrl();
+  function init() {
     state.guestName = getGuestName();
 
     applyEventConfig();
-    applyTableUI();
     applyGuestNameUI();
     setupNavigation();
     setupNameModal();
-    setupDrinkFilters();
-    setupOrderModal();
     setupMemories();
     setupLightbox();
     setupContact();
+    setupInstall();
     setupGlobalHandlers();
 
-    // Load data (firebase or local)
-    await initDataLayer();
-
-    // If no name is set, gently prompt after the welcome screen has painted
-    // (but don't block the welcome view)
-    // We do nothing intrusive here; the name is asked when posting or can be edited.
+    initDataLayer();
   }
 
   if (document.readyState === "loading") {
