@@ -1,4 +1,4 @@
-# Anniversary Celebration App (QR Guest App + Admin Dashboard)
+﻿# Anniversary Celebration App (QR Guest App + Admin Dashboard)
 
 A mobile-friendly web app for a wedding anniversary celebration. Guests scan a table QR code, are welcomed with a personalized page, can order drinks, share photos/messages on a memory wall, and contact the host. An admin dashboard lets you monitor orders, manage the drinks menu, and moderate posts.
 
@@ -25,21 +25,20 @@ Admin dashboard (admin.html)
 - Drinks menu management: add/edit/delete drinks, adjust availability (+1/-1)
 - Table QR link generator: generates per-table links to turn into QR codes
 
-Project structure (all files live in this one folder)
+Project structure
 
-  index.html            Guest-facing app (scan QR -> welcome -> menu)
-  admin.html            Admin dashboard
-  styles.css            Shared theme + guest UI
-  admin.css             Admin dashboard styles
-  config.js             Event details + Firebase config + default drinks
-  app.js                Guest app logic
-  admin.js              Admin dashboard logic
-  manifest.webmanifest  Installable app (PWA) definition
-  sw.js                 Offline/install service worker
-  icon.svg              App icon (vector)
-  icon-192.png          App icon (Android / home screen)
-  icon-512.png          App icon (Android / PWA install)
-  README.md             This guide
+.
+├── index.html          # Guest-facing app (scan QR -> welcome -> menu)
+├── admin.html          # Admin dashboard
+├── css/
+│   ├── styles.css      # Shared theme + guest UI
+│   └── admin.css       # Admin dashboard styles
+├── js/
+│   ├── config.js       # Event details + Firebase config + default drinks
+│   ├── app.js          # Guest app logic
+│   └── admin.js        # Admin dashboard logic
+└── README.md
+
 1) Quick local preview (demo mode)
 
 Demo mode works without Firebase. Data is stored in the browser (localStorage), so it won't sync across devices (good for testing the UI).
@@ -68,7 +67,7 @@ Then open:
 
 2) Configure the event (names, contact, PIN)
 
-Edit config.js:
+Edit js/config.js:
 
 window.APP_CONFIG = {
   event: {
@@ -108,7 +107,7 @@ Step-by-step
    - For quick setup you can start in test mode, then tighten rules before/after the event.
 4. Enable Storage (for guest photo uploads)
    - Build → Storage → Get started.
-5. Paste config into config.js
+5. Paste config into js/config.js
 
 firebase: {
   apiKey: "YOUR_API_KEY",
@@ -204,19 +203,6 @@ firebase deploy
 
 Once hosted, use your public URL in the admin Table QR links tool.
 
-Installable mobile app (PWA)
-
-This app is now installable on iPhone and Android without the App Store or Google Play.
-
-- On Android: open the hosted site in Chrome → tap the menu (⋮) → "Install app" or "Add to Home screen".
-- On iPhone: open the hosted site in Safari → tap Share → "Add to Home Screen".
-
-After installing, guests can open the app from their home screen and continue viewing the memory wall / photos after the event, as long as:
-1. The site stays hosted online (HTTPS), and
-2. Firebase is configured (Firestore + Storage) so photos and memories are stored on the shared backend rather than only on one device.
-
-Important: Without Firebase, demo mode stores posts only in that browser's localStorage, so guests will NOT see each other's photos or keep them after clearing browser data. For an event and after-event photo library, configure Firebase first (see step 2 above).
-
 How the app behaves
 
 Drink ordering & availability
@@ -233,15 +219,15 @@ Memory wall moderation
 
 Contact the host
 
-- The WhatsApp/Call buttons use the numbers in config.js.
+- The WhatsApp/Call buttons use the numbers in js/config.js.
 - The WhatsApp message includes the guest's name and table number (when available).
 
 Customization tips
 
-- Couple names / tagline / date line: config.js
-- Default drink list: config.js (defaultDrinks)
-- Colors & fonts: styles.css (:root variables and font imports in the HTML files)
-- Admin PIN: config.js (event.adminPin)
+- Couple names / tagline / date line: js/config.js
+- Default drink list: js/config.js (defaultDrinks)
+- Colors & fonts: css/styles.css (:root variables and font imports in the HTML files)
+- Admin PIN: js/config.js (event.adminPin)
 
 Notes / limitations
 
