@@ -1,8 +1,9 @@
-/* Simple PWA service worker for the anniversary app.
- * Caches the app shell so it can be installed and opened quickly.
- * Photos/messages from Firebase still require an internet connection to sync.
+/* PWA service worker for the anniversary app.
+ * Caches the app shell and Google Fonts so the saved home-screen app loads
+ * reliably even on poor connections. All guest posts stay in browser storage.
  */
-const CACHE_NAME = "aj-anniversary-v1";
+const CACHE_NAME = "aj-anniversary-v9";
+const FONT_CACHE = "aj-anniversary-fonts-v1";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -18,6 +19,10 @@ const APP_SHELL = [
   "./icon-512.png"
 ];
 
+function isFontAsset(url) {
+  return url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com";
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting())
@@ -27,7 +32,11 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.map((key) => (key !== CACHE_NAME ? caches.delete(key) : Promise.resolve())))
+      Promise.all(keys.map((key) => (
+        key === CACHE_NAME || key === FONT_CACHE
+          ? Promise.resolve()
+          : caches.delete(key)
+      )))
     ).then(() => self.clients.claim())
   );
 });
@@ -38,10 +47,23 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(req.url);
 
-  // Only handle same-origin requests (app files). Let Firebase/Google/CDN requests go to network.
+  // Google Fonts: cache-first with network fallback.
+  if (isFontAsset(url)) {
+    event.respondWith(
+      caches.open(FONT_CACHE).then((cache) =>
+        cache.match(req).then((cached) => cached || fetch(req).then((res) => {
+          if (res && res.status === 200) cache.put(req, res.clone()).catch(() => {});
+          return res;
+        }))
+      )
+    );
+    return;
+  }
+
+  // Only handle same-origin app files.
   if (url.origin !== self.location.origin) return;
 
-  // For navigation requests, prefer network, fall back to cached index.html
+  // Navigation requests: network-first, fall back to cached page.
   if (req.mode === "navigate") {
     event.respondWith(
       fetch(req)
@@ -55,7 +77,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // For static assets: cache-first, then network
+  // Static assets: cache-first, then network.
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;
