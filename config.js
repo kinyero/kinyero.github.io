@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Event configuration.
  *
  * SHARED LIVE MODE (recommended):
