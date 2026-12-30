@@ -7,6 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="A &amp; J 20th" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icon-192.png" />
@@ -28,10 +29,10 @@
       <span class="brand-initials" id="brandInitials">A &amp; J</span>
     </button>
     <div class="topbar-right">
-      <div class="table-pill" id="tablePill" title="Your table">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10h16M7 10V7a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v3M6 10l-1 9m13-9 1 9M9 14h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-        <span id="tablePillText">Table —</span>
-      </div>
+      <button class="install-pill" id="installAppBtn" type="button" hidden aria-label="Save to home screen" title="Save to home screen">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v1a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Install app</span>
+      </button>
       <a class="admin-link" href="admin.html" aria-label="Admin dashboard" title="Admin">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="m9 12 2 2 4-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </a>
@@ -66,23 +67,13 @@
         </div>
 
         <div class="personal-note reveal">
-          <p class="personal-note-greeting">Hello, <span class="guest-name-display" id="guestNameDisplay">Lovely Guest</span> <button class="inline-edit" id="editNameBtn" aria-label="Edit your name" title="Edit your name">
+          <p class="personal-note-greeting">Hello, <span class="guest-name-display" id="guestNameDisplay">dear guest</span> <button class="inline-edit" id="editNameBtn" aria-label="Edit your name" title="Edit your name">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M4 20h4l10.2-10.2a1 1 0 0 0 0-1.4l-2.6-2.6a1 1 0 0 0-1.4 0L4 16v4Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
           </button></p>
           <p class="personal-note-body" id="welcomeNote">
             We're so happy you're here. Your presence makes this day even more meaningful.
             Make yourself comfortable, and share a beautiful moment with us.
           </p>
-        </div>
-
-        <div class="table-badge reveal" id="tableBadge">
-          <div class="table-badge-icon" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 3 4 7v4c0 5 3.5 8 8 10 4.5-2 8-5 8-10V7l-8-4Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M9 12.5 11 14.5 15.5 9.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </div>
-          <div class="table-badge-text">
-            <span class="table-badge-label">You're seated at</span>
-            <span class="table-badge-value" id="tableBadgeValue">Table —</span>
-          </div>
         </div>
 
         <button class="btn-primary reveal" id="enterCelebrationBtn">
@@ -116,7 +107,7 @@
             </div>
             <div class="menu-card-body">
               <h3 class="menu-card-title">Share a memory</h3>
-              <p class="menu-card-text">Post your favourite photos from the celebration to our memory wall.</p>
+              <p class="menu-card-text">Add your photos and wishes, and see every guest's posts on our shared memory wall.</p>
             </div>
             <div class="menu-card-arrow" aria-hidden="true">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M7 17 17 7M7 7h10v10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -129,13 +120,24 @@
             </div>
             <div class="menu-card-body">
               <h3 class="menu-card-title">Tip the host</h3>
-              <p class="menu-card-text">Want to bless the couple? Send a tip or a kind message directly to the hosts.</p>
+              <p class="menu-card-text">Donate any amount with Vodacom, Airtel, Yas or your mobile banking app.</p>
             </div>
             <div class="menu-card-arrow" aria-hidden="true">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M7 17 17 7M7 7h10v10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </div>
           </button>
         </div>
+
+        <button class="menu-install-card" id="menuInstallBtn" type="button">
+          <span class="menu-install-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v1a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          <span class="menu-install-body">
+            <span class="menu-install-title">Save this app to your phone</span>
+            <span class="menu-install-text">One tap to open the shared memory wall any time, even after the celebration.</span>
+          </span>
+          <span class="menu-install-arrow" aria-hidden="true">→</span>
+        </button>
 
         <div class="menu-footer-note">
           <span class="menu-footer-ornament" aria-hidden="true">✦</span>
@@ -156,7 +158,8 @@
           <span>The memory wall</span>
         </p>
         <h2 class="screen-title">Share a memory</h2>
-        <p class="screen-lead">Capture a moment, leave a note, and be part of our story.</p>
+        <p class="screen-lead">Capture a moment, leave a note, and see the photos and wishes everyone has shared.</p>
+        <button class="wall-jump-link" id="jumpToWallBtn" type="button">See everyone's posts <span aria-hidden="true">↓</span></button>
 
         <div class="composer-card">
           <div class="composer-top">
@@ -164,7 +167,7 @@
               <span id="composerInitial">G</span>
             </div>
             <div class="composer-meta">
-              <p class="composer-name" id="composerName">Lovely Guest</p>
+              <p class="composer-name" id="composerName">You</p>
               <p class="composer-sub">Posting to the anniversary memory wall</p>
             </div>
           </div>
@@ -195,12 +198,19 @@
           <button class="btn-primary btn-full" id="postMemoryBtn">
             <span>Share to the memory wall</span>
           </button>
-          <p class="composer-note">Your post will appear below. The hosts may remove any inappropriate content.</p>
+          <p class="composer-note" id="sharedModeNote">Posts and photos are saved to our shared celebration database, so every guest can see them. The hosts may remove any inappropriate content.</p>
         </div>
 
-        <div class="section-heading">
-          <h3 class="section-title">Moments from the celebration</h3>
-          <p class="section-sub" id="memoriesCount">0 memories shared</p>
+        <div class="section-heading" id="memoryWallHeading">
+          <div class="wall-heading-text">
+            <h3 class="section-title">Moments from the celebration</h3>
+            <p class="section-sub" id="memoriesCount">0 memories shared</p>
+            <span class="wall-sync-badge" id="wallSyncBadge"></span>
+          </div>
+          <button class="wall-refresh-btn" id="refreshWallBtn" type="button" aria-label="Refresh memory wall">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Refresh</span>
+          </button>
         </div>
 
         <div class="memories-grid" id="memoriesGrid">
@@ -225,53 +235,100 @@
 
         <p class="eyebrow eyebrow-left">
           <span class="eyebrow-line"></span>
-          <span>With love & appreciation</span>
+          <span>With love &amp; appreciation</span>
         </p>
         <h2 class="screen-title">Tip the host</h2>
-        <p class="screen-lead">Your presence is the greatest gift — but if you'd like to bless Adolf & Joyce with a tip or a kind message, you can reach them here.</p>
+        <p class="screen-lead">Your presence is the greatest gift — but if you'd like to bless Adolf &amp; Joyce, donate any amount using your mobile network or banking app.</p>
 
-        <div class="contact-card">
-          <div class="contact-card-top">
-            <div class="contact-icon" aria-hidden="true">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M12 21s-7-4.5-7-10.2a7 7 0 1 1 14 0C19 16.5 12 21 12 21Z" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="10" r="2.7" stroke="currentColor" stroke-width="1.5"/></svg>
-            </div>
-            <div>
-              <p class="contact-card-title">You're tipping from</p>
-              <p class="contact-card-table" id="contactTableLabel">Table —</p>
-            </div>
+        <div class="tip-card">
+          <label class="tip-label" for="tipAmount">How much would you like to give? (TZS)</label>
+          <div class="tip-amount-box">
+            <span class="tip-currency">TZS</span>
+            <input class="tip-amount-input" id="tipAmount" type="number" inputmode="numeric" min="1" step="100" placeholder="Any amount" />
+          </div>
+          <div class="tip-quick-amounts" id="tipQuickAmounts">
+            <button class="tip-chip" type="button" data-amount="5000">5,000</button>
+            <button class="tip-chip" type="button" data-amount="10000">10,000</button>
+            <button class="tip-chip" type="button" data-amount="20000">20,000</button>
+            <button class="tip-chip" type="button" data-amount="50000">50,000</button>
+            <button class="tip-chip" type="button" data-amount="100000">100,000</button>
+          </div>
+          <p class="tip-hint">Any amount is welcome — tap a suggestion or type your own.</p>
+
+          <p class="tip-label">Choose your network or app</p>
+          <div class="tip-networks" id="tipNetworks">
+            <button class="tip-network is-selected" type="button" data-network="vodacom">
+              <span class="tip-network-dot tip-dot-vodacom" aria-hidden="true"></span>
+              <span>Vodacom <small>M-Pesa</small></span>
+            </button>
+            <button class="tip-network" type="button" data-network="airtel">
+              <span class="tip-network-dot tip-dot-airtel" aria-hidden="true"></span>
+              <span>Airtel <small>Airtel Money</small></span>
+            </button>
+            <button class="tip-network" type="button" data-network="yas">
+              <span class="tip-network-dot tip-dot-yas" aria-hidden="true"></span>
+              <span>Yas <small>Yas Pesa</small></span>
+            </button>
+            <button class="tip-network" type="button" data-network="halopesa">
+              <span class="tip-network-dot tip-dot-halopesa" aria-hidden="true"></span>
+              <span>Halotel <small>HaloPesa</small></span>
+            </button>
+            <button class="tip-network" type="button" data-network="azampesa">
+              <span class="tip-network-dot tip-dot-azampesa" aria-hidden="true"></span>
+              <span>Azam <small>AzamPesa</small></span>
+            </button>
+            <button class="tip-network" type="button" data-network="bank">
+              <span class="tip-network-dot tip-dot-bank" aria-hidden="true"></span>
+              <span>Banking app <small>Any other</small></span>
+            </button>
           </div>
 
-          <p class="contact-note">When you message, your table number is included so the hosts know who the love is coming from.</p>
-
-          <div class="contact-actions">
-            <a class="contact-btn contact-btn-whatsapp" id="whatsappBtn" href="#" target="_blank" rel="noopener">
-              <span class="contact-btn-icon" aria-hidden="true">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2a9.9 9.9 0 0 0-8.48 15.06L2 22l5.1-1.52A9.9 9.9 0 1 0 12.04 2Zm0 1.8a8.1 8.1 0 0 1 6.86 12.37l-.2.3.93 2.75-2.86-.85-.3.18a8.1 8.1 0 1 1-4.43-14.75Zm-3.43 4.1c-.22 0-.58.08-.89.41-.3.33-1.16 1.13-1.16 2.75 0 1.62 1.19 3.18 1.35 3.4.17.22 2.3 3.67 5.67 5 2.8 1.1 3.37.88 3.98.83.6-.06 1.95-.8 2.23-1.57.27-.77.27-1.43.19-1.57-.08-.14-.3-.22-.63-.39-.33-.16-1.95-.96-2.25-1.07-.3-.11-.52-.16-.74.17-.22.33-.85 1.07-1.05 1.29-.19.22-.38.25-.71.08-.33-.16-1.4-.52-2.67-1.65-.99-.88-1.65-1.96-1.85-2.29-.19-.33-.02-.5.15-.67.15-.15.33-.39.5-.58.16-.19.22-.33.33-.55.11-.22.05-.41-.03-.58-.08-.16-.74-1.84-1.04-2.5-.25-.6-.53-.61-.75-.62Z"/></svg>
-              </span>
-              <span class="contact-btn-body">
-                <span class="contact-btn-label">Send a tip / message on WhatsApp</span>
-                <span class="contact-btn-sub">A quick and easy way to reach the hosts</span>
-              </span>
-              <svg class="contact-btn-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-            </a>
-
-            <a class="contact-btn contact-btn-call" id="callBtn" href="#">
-              <span class="contact-btn-icon" aria-hidden="true">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M22 16.9v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07A19.5 19.5 0 0 1 5.17 12.8 19.8 19.8 0 0 1 2.11 4.14 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.72c.13 1 .37 1.98.72 2.92a2 2 0 0 1-.45 2.11L8.1 10.02a16 16 0 0 0 5.88 5.88l1.27-1.27a2 2 0 0 1 2.11-.45c.94.35 1.92.59 2.92.72A2 2 0 0 1 22 16.9Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              </span>
-              <span class="contact-btn-body">
-                <span class="contact-btn-label">Call the hosts</span>
-                <span class="contact-btn-sub">Reach out directly by phone</span>
-              </span>
-              <svg class="contact-btn-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-            </a>
+          <div class="tip-instructions">
+            <p class="tip-instructions-title" id="tipMethodTitle">Vodacom M-Pesa</p>
+            <p class="tip-instructions-text" id="tipMethodText"></p>
+            <p class="tip-recipient">Send to: <strong id="tipRecipientNumber">—</strong></p>
+            <p class="tip-summary" id="tipSummary">Enter an amount above to see your payment details.</p>
+            <pre class="tip-copy-block" id="tipCopyBlock" hidden></pre>
+            <div class="tip-instructions-actions">
+              <a class="btn-primary tip-ussd-btn" id="tipUssdBtn" href="#" target="_blank" rel="noopener" hidden>
+                <span id="tipUssdLabel">Dial *150*00#</span>
+              </a>
+              <button class="btn-secondary tip-copy-btn" id="tipCopyBtn" type="button">
+                <span>Copy payment details</span>
+              </button>
+            </div>
           </div>
-
-          <p class="contact-fallback" id="contactFallback">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="vertical-align:-2px"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-            <span>The host can configure contact numbers in <code>config.js</code>.</span>
-          </p>
+          <p class="tip-disclaimer">Payments are made directly from your own mobile money or banking app to the hosts. This app prepares the details for you — no card or bank details are collected here.</p>
         </div>
+
+        <div class="contact-actions">
+          <a class="contact-btn contact-btn-whatsapp" id="whatsappBtn" href="#" target="_blank" rel="noopener">
+            <span class="contact-btn-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2a9.9 9.9 0 0 0-8.48 15.06L2 22l5.1-1.52A9.9 9.9 0 1 0 12.04 2Zm0 1.8a8.1 8.1 0 0 1 6.86 12.37l-.2.3.93 2.75-2.86-.85-.3.18a8.1 8.1 0 1 1-4.43-14.75Zm-3.43 4.1c-.22 0-.58.08-.89.41-.3.33-1.16 1.13-1.16 2.75 0 1.62 1.19 3.18 1.35 3.4.17.22 2.3 3.67 5.67 5 2.8 1.1 3.37.88 3.98.83.6-.06 1.95-.8 2.23-1.57.27-.77.27-1.43.19-1.57-.08-.14-.3-.22-.63-.39-.33-.16-1.95-.96-2.25-1.07-.3-.11-.52-.16-.74.17-.22.33-.85 1.07-1.05 1.29-.19.22-.38.25-.71.08-.33-.16-1.4-.52-2.67-1.65-.99-.88-1.65-1.96-1.85-2.29-.19-.33-.02-.5.15-.67.15-.15.33-.39.5-.58.16-.19.22-.33.33-.55.11-.22.05-.41-.03-.58-.08-.16-.74-1.84-1.04-2.5-.25-.6-.53-.61-.75-.62Z"/></svg>
+            </span>
+            <span class="contact-btn-body">
+              <span class="contact-btn-label">Send confirmation / message on WhatsApp</span>
+              <span class="contact-btn-sub">Let the hosts know once you've sent your tip</span>
+            </span>
+            <svg class="contact-btn-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </a>
+
+          <a class="contact-btn contact-btn-call" id="callBtn" href="#">
+            <span class="contact-btn-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M22 16.9v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07A19.5 19.5 0 0 1 5.17 12.8 19.8 19.8 0 0 1 2.11 4.14 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.72c.13 1 .37 1.98.72 2.92a2 2 0 0 1-.45 2.11L8.1 10.02a16 16 0 0 0 5.88 5.88l1.27-1.27a2 2 0 0 1 2.11-.45c.94.35 1.92.59 2.92.72A2 2 0 0 1 22 16.9Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <span class="contact-btn-body">
+              <span class="contact-btn-label">Call the hosts</span>
+              <span class="contact-btn-sub">Reach out directly by phone</span>
+            </span>
+            <svg class="contact-btn-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </a>
+        </div>
+
+        <p class="contact-fallback" id="contactFallback">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="vertical-align:-2px"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span>The host can configure the mobile money and contact numbers in <code>config.js</code>.</span>
+        </p>
       </div>
     </section>
 
@@ -290,9 +347,49 @@
       <p class="modal-lead">So we know who shared the lovely memories.</p>
       <div class="field">
         <label class="field-label" for="nameInput">Your name</label>
-        <input class="input" id="nameInput" type="text" placeholder="e.g. Grace" maxlength="40" autocomplete="name" />
+        <input class="input" id="nameInput" type="text" placeholder="Enter your real name" maxlength="40" autocomplete="name" />
       </div>
       <button class="btn-primary btn-full" id="saveNameBtn"><span>Save name</span></button>
+    </div>
+  </div>
+
+  <!-- ==================== INSTALL / SAVE TO HOME SCREEN MODAL ==================== -->
+  <div class="modal" id="installModal" aria-hidden="true">
+    <div class="modal-backdrop" id="installModalBackdrop"></div>
+    <div class="modal-panel modal-panel-small" role="dialog" aria-modal="true" aria-labelledby="installModalTitle">
+      <div class="modal-handle" aria-hidden="true"></div>
+      <button class="modal-close" id="installModalClose" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </button>
+      <p class="eyebrow eyebrow-left modal-eyebrow"><span class="eyebrow-line"></span><span>Take us with you</span></p>
+      <h3 class="modal-title" id="installModalTitle">Save to your home screen</h3>
+      <p class="modal-lead" id="installModalLead">Add this app to your phone so you can open the shared memory wall anytime — no app store needed.</p>
+
+      <button class="btn-primary btn-full" id="installNowBtn" type="button" hidden>
+        <span>Install app now</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v1a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+
+      <div class="install-steps" id="installStepsIos" hidden>
+        <p class="install-steps-title">On iPhone / iPad (Safari)</p>
+        <ol>
+          <li>Open this site in <strong>Safari</strong>.</li>
+          <li>Tap the <strong>Share</strong> button (square with an arrow pointing up).</li>
+          <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+          <li>Tap <strong>Add</strong> — the <strong>A &amp; J 20th</strong> icon will appear on your home screen.</li>
+        </ol>
+      </div>
+
+      <div class="install-steps" id="installStepsAndroid" hidden>
+        <p class="install-steps-title">On Android (Chrome)</p>
+        <ol>
+          <li>Tap the <strong>⋮</strong> menu in Chrome.</li>
+          <li>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
+          <li>Confirm — the <strong>A &amp; J 20th</strong> icon will appear on your home screen.</li>
+        </ol>
+      </div>
+
+      <p class="install-modal-note">Once saved, your photos stay on the shared wall as long as the site and its online database remain active.</p>
     </div>
   </div>
 
