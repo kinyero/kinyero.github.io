@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Anniversary Celebration - Admin Dashboard
  * -----------------------------------------
  * PIN-gated admin view for monitoring orders, moderating memories,
