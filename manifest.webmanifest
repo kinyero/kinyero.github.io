@@ -1,0 +1,31 @@
+{
+  "name": "Adolf & Joyce — 20th Anniversary Celebration",
+  "short_name": "A & J 20th",
+  "description": "Celebrate Adolf & Joyce's 20th wedding anniversary. Order drinks, share memories, and stay connected during and after the event.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FBF7F2",
+  "theme_color": "#F8F1EA",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
