@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Anniversary Celebration - Guest App
  * ------------------------------------
  * Handles welcome, menu navigation, drink ordering, memory wall, and contact.
@@ -168,7 +168,7 @@
     const parts = String(names || "").split(/&|\band\b|,/i).map(s => s.trim()).filter(Boolean);
     if (parts.length >= 2) {
       const a = parts[0].charAt(0) || "A";
-      const b = parts[1].charAt(0) || "D";
+      const b = parts[1].charAt(0) || "J";
       return (a + " & " + b).toUpperCase();
     }
     const letters = String(names || "").replace(/[^A-Za-z ]/g, " ").trim().split(/\s+/).filter(Boolean);
