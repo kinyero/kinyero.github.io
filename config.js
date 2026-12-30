@@ -1,15 +1,10 @@
-﻿/**
+/**
  * Event configuration.
  *
- * SHARED LIVE MODE (recommended):
- * 1. Create a Firebase project at https://console.firebase.google.com
- * 2. Add a Web App and copy the firebaseConfig values below.
- * 3. Enable Firestore Database (Start in test mode for quick setup, then secure rules).
- * 4. Enable Storage (for guest photo uploads).
- * 5. Set the values below. When apiKey is set, the app uses Firebase automatically.
- *
- * DEMO MODE:
- * Leave apiKey empty. Data is stored locally in this browser (useful for previewing).
+ * This is a self-contained celebration app — NO database or cloud account needed.
+ * Guests' photos and messages are saved in this browser for the hosts, and can be
+ * sent directly to the hosts on WhatsApp. The hosts publish all of them together
+ * the next morning.
  */
 window.APP_CONFIG = {
   event: {
@@ -18,35 +13,35 @@ window.APP_CONFIG = {
     // Shown on the welcome screen
     tagline: "Celebrating love, laughter, and forever",
     dateLine: "Welcome to our special celebration",
-    // Contact details for "Contact Admin" (international format, no + for WhatsApp)
-    // Example WhatsApp: "15551234567"  |  Example phone: "+15551234567"
-    whatsappNumber: "",
-    phoneNumber: "",
-    // PIN for the admin dashboard (admin.html)
-    adminPin: "2468",
-    // Default guest name if they don't enter one
-    defaultGuestName: "Lovely Guest"
-  },
 
-  firebase: {
-    apiKey: "",
-    authDomain: "",
-    projectId: "",
-    storageBucket: "",
-    messagingSenderId: "",
-    appId: ""
-  },
+    // Host's WhatsApp number (digits only, no +) — used for help and sending moments
+    whatsappNumber: "255745609699",
+    // Host's phone number for the Call button (international format)
+    phoneNumber: "+255745609699",
+    // The number guests send mobile money / bank transfers to
+    tipNumber: "+255745609699",
 
-  // Starter drinks menu (used to seed the database on first run / demo mode).
-  // You can edit these, or manage drinks from the admin dashboard.
-  defaultDrinks: [
-    { id: "champagne",      name: "Champagne Toast",      category: "Sparkling",    description: "A celebratory classic, served chilled.",         emoji: "🥂", price: "Complimentary", available: 24 },
-    { id: "red-wine",       name: "House Red Wine",       category: "Wine",         description: "Smooth, rich, and perfect for the evening.",     emoji: "🍷", price: "Complimentary", available: 18 },
-    { id: "white-wine",     name: "House White Wine",     category: "Wine",         description: "Crisp and refreshing.",                          emoji: "🥂", price: "Complimentary", available: 18 },
-    { id: "rose",           name: "Rosé",                 category: "Wine",         description: "Light, floral, and beautifully pink.",           emoji: "🌸", price: "Complimentary", available: 12 },
-    { id: "cocktail-sunset",name: "Sunset Spritz",        category: "Cocktail",     description: "Citrus, bubbles, and a hint of sweetness.",      emoji: "🍹", price: "Complimentary", available: 15 },
-    { id: "mocktail-berry", name: "Berry Bliss (Mocktail)",category: "Mocktail",    description: "Mixed berries with a sparkle — no alcohol.",     emoji: "🫐", price: "Complimentary", available: 20 },
-    { id: "sparkling-water",name: "Sparkling Water",      category: "Non-alcoholic",description: "Fresh and bubbly.",                              emoji: "💧", price: "Complimentary", available: 30 },
-    { id: "juice",          name: "Tropical Juice",       category: "Non-alcoholic",description: "A bright blend of tropical fruits.",             emoji: "🍊", price: "Complimentary", available: 20 }
-  ]
+    // Optional: different number per network. Blank = use tipNumber (or phoneNumber).
+    mobileMoneyNumbers: {
+      vodacom: "",
+      airtel: "",
+      yas: "",
+      halopesa: "",
+      azampesa: "",
+      bank: ""
+    },
+    // Optional: override USSD codes if your provider changes them.
+    // Defaults: Vodacom M-Pesa *150*00#, Airtel Money *150*60#, Yas/Tigo Pesa *150*01#,
+    // HaloPesa *150*88#, AzamPesa *150*50#
+    mobileMoneyUssd: {
+      vodacom: "*150*00#",
+      airtel: "*150*60#",
+      yas: "*150*01#",
+      halopesa: "*150*88#",
+      azampesa: "*150*50#"
+    },
+
+    // PIN for the admin dashboard (admin.html) — change this before the event
+    adminPin: "2468"
+  }
 };
