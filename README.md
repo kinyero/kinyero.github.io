@@ -1,240 +1,90 @@
-﻿# Anniversary Celebration App (QR Guest App + Admin Dashboard)
+# Adolf & Joyce — 20th Anniversary Celebration App
 
-A mobile-friendly web app for a wedding anniversary celebration. Guests scan a table QR code, are welcomed with a personalized page, can order drinks, share photos/messages on a memory wall, and contact the host. An admin dashboard lets you monitor orders, manage the drinks menu, and moderate posts.
+A simple, self-contained mobile web app for a wedding anniversary celebration. **No database, no cloud account, no setup required.** Guests take photos directly from the website, optionally add a message, and save their moments for the hosts. Everything is gathered and posted together as one full gallery the next morning. The app can also be saved to a phone's home screen, and guests can text the hosts directly on WhatsApp if they need help.
 
-This is a mobile web app (no install needed) that works on iPhone and Android. It can run as a simple local demo, or as a shared live app using Firebase so all guests and the admin see the same data in real time.
+## What guests can do
 
-What’s included
+- **Take a photo directly from the website** (camera) or pick one from their gallery.
+- **Add a caption — completely optional** (photo-only posts are fine, and message-only posts are fine too).
+- **Save my memory** — photos are compressed so they fit comfortably in the phone's browser storage, and the guest's own saved moments appear below the form.
+- A clear notice explains that **the hosts save everything and will post all of the evening's memories together tomorrow morning** so everyone can see what they all captured.
+- **Send my moments to the hosts on WhatsApp** — prepares a message listing their saved moments so they can pass them (and attach the photos) straight to the host.
+- **Need help? Text the hosts on WhatsApp** — one tap opens WhatsApp to `+255745609699`.
+- **Tip the host** — any amount in TZS via Vodacom M-Pesa, Airtel Money, Yas Pesa, HaloPesa, AzamPesa or any mobile banking app, plus WhatsApp confirmation and Call buttons.
+- **Save to home screen** (optional, after posting or from the menu) — installable PWA for iPhone and Android.
 
-Guest app (index.html)
+## Important to know
 
-- QR table detection: reads the table number from the link (e.g. ?table=5)
-- Warm welcome screen: anniversary-themed hero with couple names and guest personalization
-- Menu with 3 actions:
-  - Order a drink (shows availability/amount, limits orders to available stock)
-  - Share a memory (photo + message memory wall/library)
-  - Contact the host (WhatsApp or phone call, includes table number in the message)
-- Mobile-first design with elegant anniversary styling (serif + sans fonts, warm palette)
+This version stores posts in **each phone's own browser** (`localStorage`) — there is no shared cloud database. So:
+- Guests see **their own** saved posts on their device, with the message that everything is being gathered for tomorrow morning's collective gallery.
+- To pass moments to the host, guests use **Send my moments to the hosts on WhatsApp** (they can attach their photos in the chat), or show them to the host at the event.
+- The admin dashboard (`admin.html`) also reads the browser's local posts on the device where it's opened.
 
-Admin dashboard (admin.html)
+No Firebase or backend is needed — that's why it's completely self-contained and works immediately once hosted.
 
-- PIN-protected dashboard
-- Live order monitoring (guest name, table, drink, quantity, note, status)
-- Order status management: mark fulfilled / cancel / reopen
-- Memory wall moderation: hide/unhide or permanently delete posts
-- Drinks menu management: add/edit/delete drinks, adjust availability (+1/-1)
-- Table QR link generator: generates per-table links to turn into QR codes
+## Files (all in one flat folder)
 
-Project structure
+```
+index.html            Guest-facing app (welcome -> menu -> memories / tip)
+admin.html            PIN-protected post moderation dashboard
+styles.css            Guest theme + mobile layout
+admin.css             Admin dashboard styles
+config.js             Names, host WhatsApp/phone/tip numbers, admin PIN
+app.js                Guest app logic
+admin.js              Admin dashboard logic
+manifest.webmanifest  Installable app (PWA) definition
+sw.js                 Offline/install service worker
+icon.svg              App icon (vector)
+icon-192.png          App icon (Android / home screen)
+icon-512.png          App icon (Android / PWA install)
+README.md             This guide
+```
 
-.
-├── index.html          # Guest-facing app (scan QR -> welcome -> menu)
-├── admin.html          # Admin dashboard
-├── css/
-│   ├── styles.css      # Shared theme + guest UI
-│   └── admin.css       # Admin dashboard styles
-├── js/
-│   ├── config.js       # Event details + Firebase config + default drinks
-│   ├── app.js          # Guest app logic
-│   └── admin.js        # Admin dashboard logic
-└── README.md
+## Configuration (`config.js`)
 
-1) Quick local preview (demo mode)
-
-Demo mode works without Firebase. Data is stored in the browser (localStorage), so it won't sync across devices (good for testing the UI).
-
-Option A: Open directly
-
-- Double-click index.html to open the guest app.
-- Double-click admin.html to open the admin dashboard.
-
-Note: some browsers restrict certain features when opening files directly. If anything behaves oddly, use a local server (Option B).
-
-Option B: Run a simple local server (recommended)
-
-From this project folder, run one of these (if you have them installed):
-
-# Python
-python -m http.server 8000
-
-# Node (if installed)
-npx serve .
-
-Then open:
-
-- Guest app: http://localhost:8000/index.html?table=1
-- Admin: http://localhost:8000/admin.html
-
-2) Configure the event (names, contact, PIN)
-
-Edit js/config.js:
-
+```js
 window.APP_CONFIG = {
   event: {
     coupleNames: "Adolf & Joyce",
-    eventName: "Our Wedding Anniversary",
-    tagline: "Celebrating love, laughter, and forever",
-    dateLine: "Welcome to our special celebration",
-
-    // Use international format. WhatsApp: digits only (no +). Phone: can include +
-    whatsappNumber: "15551234567",
-    phoneNumber: "+15551234567",
-
-    // Change this before the event
-    adminPin: "2468",
-    defaultGuestName: "Lovely Guest"
-  },
-  // ...
+    whatsappNumber: "255745609699",   // digits only, no +
+    phoneNumber: "+255745609699",
+    tipNumber: "+255745609699",
+    adminPin: "2468"                  // change before the event
+  }
 };
+```
 
-Important
+Change `adminPin` before the event. The PIN gate is a lightweight client-side convenience suitable for an event app.
 
-- Change the admin PIN before the event.
-- The PIN gate is a simple client-side convenience (suitable for an event app). For stronger security, use Firebase Auth + secured rules (see notes below).
+## Hosting (so QR codes and home-screen install work)
 
-3) Make it live for all guests (recommended: Firebase)
+Upload this **flat folder** (all files together, no subfolders) to any free static HTTPS host:
 
-To let guests on different phones place real orders and post to a shared memory wall (and for you to monitor everything from your admin device), configure Firebase.
+- **Netlify Drop** (easiest): https://app.netlify.com/drop — drag the folder onto the page to get a free HTTPS URL.
+- **GitHub Pages**: commit the files to the root of your repository, then **Settings → Pages → Deploy from a branch → `main` / `/ (root)` → Enforce HTTPS**.
+- Or Cloudflare Pages / Firebase Hosting.
 
-Step-by-step
+**HTTPS is required** for the install button to appear on Android and for camera access on many phones.
 
-1. Create a Firebase project
-   - Go to https://console.firebase.google.com and create a project.
-2. Add a Web App
-   - In Project settings, add a Web app and copy the firebaseConfig.
-3. Enable Firestore Database
-   - Build → Firestore Database → Create database.
-   - For quick setup you can start in test mode, then tighten rules before/after the event.
-4. Enable Storage (for guest photo uploads)
-   - Build → Storage → Get started.
-5. Paste config into js/config.js
+Create QR codes pointing to `https://your-site.com/index.html` with any free QR generator and place them around the venue.
 
-firebase: {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.appspot.com",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId: "YOUR_APP_ID"
-}
+## Save to phone's home screen (optional)
 
-6. Reload the app
-   - When Firebase is configured, the app automatically uses it (no code changes needed).
-   - The admin dashboard will show "Live sync connected".
+After posting, a card offers **Save this app to my home screen (optional)**. It's also available from the menu and the top bar.
 
-Firestore collections used
+- **Android / Chrome:** tap **Install app now** (when offered), or Chrome's ⋮ menu → **Install app / Add to Home screen**.
+- **iPhone / iPad (Safari):** **Share** (square with arrow) → **Add to Home Screen** → **Add**.
 
-The app creates/uses these collections automatically:
+If you edit any files later and re-upload, bump `CACHE_NAME` in `sw.js` (e.g. `v9` → `v10`) so installed apps fetch the new version.
 
-- drinks – drink menu items and available quantities
-- orders – guest drink orders (includes table number)
-- memories – guest photo/message posts
+## Mobile money tips
 
-Basic Firestore rules (starter)
+Guests choose any amount in TZS and a network/app (Vodacom M-Pesa, Airtel Money, Yas Pesa, HaloPesa, AzamPesa, or mobile banking). The app shows the host's number, steps, a **Dial USSD** button, **Copy payment details**, and a pre-filled WhatsApp confirmation. Payments are sent directly by the guest from their own app/USSD to the host's number — this website does not process or verify payments.
 
-For an event, you can start simple and then harden later. A common starter approach is to allow reads/writes during the event and restrict later. Example (adjust to your needs):
+## Admin dashboard (`admin.html`)
 
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if true; // EVENT-ONLY / TEST RULE. Tighten for production.
-    }
-  }
-}
+PIN-gated, post-only dashboard (default `2468`): view saved photos and messages, filter by visible / hidden / all, hide or unhide posts, and permanently delete posts. No drinks, orders, tables, or link tools.
 
-Recommended hardening (after event / for production):
-
-- Restrict writes to valid shapes
-- Limit deletes/updates to authenticated admins (Firebase Auth)
-- Add rate limiting via App Check / backend if needed
-
-Basic Storage rules (starter)
-
-rules_version = '2';
-service firebase.storage {
-  match /b/{bucket}/o {
-    match /{allPaths=**} {
-      allow read, write: if true; // EVENT-ONLY / TEST RULE. Tighten for production.
-    }
-  }
-}
-
-If you don't enable Storage, guests can still post text messages (photo upload requires Storage).
-
-4) Create table QR codes
-
-Each table should have its own QR code that points to the guest app with a table parameter.
-
-Example link format
-
-https://your-domain.com/index.html?table=1
-https://your-domain.com/index.html?table=2
-...
-
-Easy way (built into admin)
-
-1. Open admin.html
-2. Unlock the dashboard
-3. Go to Table QR links
-4. Paste your hosted guest app URL (the public URL to index.html)
-5. Set the number of tables and click Generate table links
-6. Copy each link and generate a QR code using any QR generator (Canva, QRCode Monkey, etc.)
-7. Print and place the QR codes on the matching tables
-
-When scanned, the app will display the guest's table (e.g. "You're seated at Table 5") and include it in orders and contact messages.
-
-5) Hosting (to make QR codes work on phones)
-
-You can host this as a static site. Good options:
-
-- Firebase Hosting (works nicely with Firebase)
-- Netlify (drag-and-drop the folder)
-- Vercel
-- Any static web host / your own server
-
-Firebase Hosting (quick outline)
-
-npm install -g firebase-tools
-firebase login
-firebase init hosting
-# set public directory to the project folder (or a /public folder if you restructure)
-firebase deploy
-
-Once hosted, use your public URL in the admin Table QR links tool.
-
-How the app behaves
-
-Drink ordering & availability
-
-- Guests can only order up to the available quantity shown.
-- In Firebase mode, orders are placed using a transaction that decrements stock safely.
-- The admin can restock/adjust quantities from the dashboard.
-
-Memory wall moderation
-
-- Guests can post a message and/or photo.
-- Admin can hide a post (removes it from guests' view) or delete it permanently.
-- In Firebase mode with Storage enabled, deleting a photo post also attempts to delete the stored image.
-
-Contact the host
-
-- The WhatsApp/Call buttons use the numbers in js/config.js.
-- The WhatsApp message includes the guest's name and table number (when available).
-
-Customization tips
-
-- Couple names / tagline / date line: js/config.js
-- Default drink list: js/config.js (defaultDrinks)
-- Colors & fonts: css/styles.css (:root variables and font imports in the HTML files)
-- Admin PIN: js/config.js (event.adminPin)
-
-Notes / limitations
-
-- This is a front-end web app (no custom backend server). Firebase provides the shared backend.
-- The admin PIN is a lightweight gate for event use; for real security, add Firebase Authentication and secure Firestore/Storage rules.
-- Demo mode (no Firebase) stores data per-device in the browser and is not suitable for real multi-guest monitoring.
-
-License
+## License
 
 Private event use. Customize freely for your celebration.
