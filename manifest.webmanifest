@@ -1,7 +1,7 @@
 {
   "name": "Adolf & Joyce — 20th Anniversary Celebration",
   "short_name": "A & J 20th",
-  "description": "Celebrate Adolf & Joyce's 20th wedding anniversary. Order drinks, share memories, and stay connected during and after the event.",
+  "description": "Celebrate Adolf & Joyce's 20th wedding anniversary. Take photos, leave wishes, and view the full memory collection tomorrow morning.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
